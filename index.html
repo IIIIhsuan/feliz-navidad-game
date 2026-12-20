@@ -9,7 +9,7 @@
 </head>
 <body>
 <tw-story><noscript><tw-noscript>JavaScript needs to be enabled to play Feliz navidad.</tw-noscript></noscript></tw-story>
-<tw-storydata name="Feliz navidad" startnode="14" creator="Twine" creator-version="2.12.1" format="Harlowe" format-version="3.3.9" ifid="C5CE22A4-34F9-43F4-AB85-E59220EF177A" options="" tags="" zoom="0.6" hidden><style role="stylesheet" id="twine-user-stylesheet" type="text/twine-css">@import url('https://fonts.googleapis.com/css2?family=Amatic+SC:wght@700&family=Mali:wght@500;700&display=swap');
+<tw-storydata name="Feliz navidad" startnode="13" creator="Twine" creator-version="2.12.1" format="Harlowe" format-version="3.3.9" ifid="C5CE22A4-34F9-43F4-AB85-E59220EF177A" options="" tags="" zoom="0.6" hidden><style role="stylesheet" id="twine-user-stylesheet" type="text/twine-css">@import url('https://fonts.googleapis.com/css2?family=Amatic+SC:wght@700&family=Mali:wght@500;700&display=swap');
 
 /* =========================================================
    1. 配色變數與基礎字型
@@ -392,6 +392,208 @@ document.addEventListener('mousemove', function (e) {
     { duration: 700, easing: 'ease-out' }
   );
   setTimeout(function () { s.remove(); }, 700);
+});
+(function() {
+  if (document.getElementById('bgmToggle')) return;
+
+  var AudioCtx = window.AudioContext || window.webkitAudioContext;
+  var ctx = null;
+  var masterGain = null;
+  var isPlaying = false;
+  var timer = null;
+  var tick = 0;
+
+  // 平安夜 (Silent Night / Noche de Paz) - 3/4 拍圓滑溫暖版（公眾領域，無版權）
+  
+  var melody = [
+    
+    [392.00, 1.5], [440.00, 0.5], [392.00, 1], [329.63, 3],
+    [392.00, 1.5], [440.00, 0.5], [392.00, 1], [329.63, 3],
+   
+    [587.33, 2], [587.33, 1], [493.88, 3],
+    [523.25, 2], [523.25, 1], [392.00, 3],
+    
+    [440.00, 2], [440.00, 1], [523.25, 1.5], [493.88, 0.5], [440.00, 1],
+    [392.00, 1.5], [440.00, 0.5], [392.00, 1], [329.63, 3],
+    
+    [440.00, 2], [440.00, 1], [523.25, 1.5], [493.88, 0.5], [440.00, 1],
+    [392.00, 1.5], [440.00, 0.5], [392.00, 1], [329.63, 3],
+    
+    [587.33, 2], [587.33, 1], [698.46, 1.5], [587.33, 0.5], [493.88, 1],
+    [523.25, 3], [659.25, 3],
+   
+    [523.25, 1], [392.00, 1], [329.63, 1], [392.00, 1.5], [349.23, 0.5], [293.66, 1],
+    [261.63, 4], [0, 2]
+  ];
+
+  var chords = [
+    [130.81, 196.00, 246.94], // Cmaj7
+    [130.81, 196.00, 246.94],
+    [130.81, 196.00, 246.94],
+    [130.81, 196.00, 246.94],
+    [196.00, 246.94, 293.66], // G
+    [196.00, 246.94, 293.66],
+    [130.81, 196.00, 261.63], // C
+    [130.81, 196.00, 261.63],
+    [174.61, 220.00, 261.63], // F
+    [174.61, 220.00, 261.63],
+    [130.81, 196.00, 261.63], // C
+    [130.81, 196.00, 261.63],
+    [174.61, 220.00, 261.63], // F
+    [174.61, 220.00, 261.63],
+    [130.81, 196.00, 261.63], // C
+    [130.81, 196.00, 261.63],
+    [196.00, 246.94, 293.66], // G
+    [196.00, 246.94, 293.66],
+    [130.81, 196.00, 261.63], // C
+    [130.81, 196.00, 261.63],
+    [130.81, 196.00, 261.63], // C -> G -> C 
+    [196.00, 246.94, 293.66],
+    [130.81, 196.00, 261.63],
+    [130.81, 196.00, 261.63]
+  ];
+
+  // 極簡透明白線條 SVG 圖示
+  var iconOn = '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"></polygon><path d="M15.54 8.46a5 5 0 0 1 0 7.07"></path><path d="M19.07 4.93a10 10 0 0 1 0 14.14"></path></svg>';
+  var iconOff = '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"></polygon><line x1="23" y1="9" x2="17" y2="15"></line><line x1="17" y1="9" x2="23" y2="15"></line></svg>';
+
+  
+  function playSmoothNote(freq, durSec) {
+    if (!freq || !ctx || !masterGain) return;
+    var now = ctx.currentTime;
+    var osc = ctx.createOscillator();
+    var filter = ctx.createBiquadFilter();
+    var gain = ctx.createGain();
+
+    
+    osc.type = 'sine';
+    osc.frequency.setValueAtTime(freq, now);
+
+    filter.type = 'lowpass';
+    filter.frequency.setValueAtTime(900, now);
+
+    
+    var total = durSec + 0.18;
+    gain.gain.setValueAtTime(0.0001, now);
+    gain.gain.linearRampToValueAtTime(0.075, now + Math.min(0.14, durSec * 0.3));
+    gain.gain.setValueAtTime(0.07, now + Math.max(0.15, durSec - 0.12));
+    gain.gain.exponentialRampToValueAtTime(0.0001, now + total);
+
+    osc.connect(filter);
+    filter.connect(gain);
+    gain.connect(masterGain);
+    osc.start(now);
+    osc.stop(now + total + 0.05);
+  }
+
+
+  function playWarmChord(freqs, durSec) {
+    if (!ctx || !masterGain) return;
+    var now = ctx.currentTime;
+    freqs.forEach(function(freq, i) {
+      var osc = ctx.createOscillator();
+      var filter = ctx.createBiquadFilter();
+      var gain = ctx.createGain();
+
+      osc.type = i === 0 ? 'sine' : 'triangle';
+      osc.frequency.setValueAtTime(freq, now);
+      osc.detune.setValueAtTime((i % 2 === 0 ? 1 : -1) * 3, now);
+
+      filter.type = 'lowpass';
+      filter.frequency.setValueAtTime(420, now);
+
+      gain.gain.setValueAtTime(0.0001, now);
+      gain.gain.linearRampToValueAtTime(i === 0 ? 0.032 : 0.02, now + 0.5);
+      gain.gain.exponentialRampToValueAtTime(0.0001, now + durSec + 0.6);
+
+      osc.connect(filter);
+      filter.connect(gain);
+      gain.connect(masterGain);
+      osc.start(now);
+      osc.stop(now + durSec + 0.7);
+    });
+  }
+
+  function scheduleNext() {
+    if (!isPlaying) return;
+    var beatSec = 0.52; // 速度（數字越小越快）
+    var noteIdx = tick % melody.length;
+    var item = melody[noteIdx];
+    var freq = item[0];
+    var beats = item[1];
+    var durSec = beats * beatSec;
+
+    playSmoothNote(freq, durSec);
+
+    
+    if (tick % 2 === 0) {
+      var chordIdx = Math.floor(tick / 2) % chords.length;
+      playWarmChord(chords[chordIdx], beatSec * 3);
+    }
+
+    tick++;
+    timer = setTimeout(scheduleNext, durSec * 1000);
+  }
+
+  function startMusic() {
+    if (!ctx) {
+      ctx = new AudioCtx();
+      masterGain = ctx.createGain();
+      masterGain.gain.setValueAtTime(1.0, ctx.currentTime);
+      masterGain.connect(ctx.destination);
+    }
+    if (ctx.state === 'suspended') ctx.resume();
+    if (isPlaying) return;
+    isPlaying = true;
+    btn.innerHTML = iconOn;
+    scheduleNext();
+  }
+
+  function stopMusic() {
+    isPlaying = false;
+    btn.innerHTML = iconOff;
+    if (timer) { clearTimeout(timer); timer = null; }
+  }
+
+  // 右下角極簡透明白開關按鈕
+  var btn = document.createElement('button');
+  btn.id = 'bgmToggle';
+  btn.type = 'button';
+  btn.innerHTML = iconOff;
+  btn.title = 'Włącz / wyłącz muzykę';
+  btn.style.cssText =
+    'position:fixed; bottom:16px; right:16px; z-index:9999;' +
+    'width:36px; height:36px; display:flex; align-items:center; justify-content:center;' +
+    'border:none; background:transparent; padding:0; margin:0;' +
+    'color:rgba(255, 255, 255, 0.35); cursor:pointer;' +
+    'transition:color 0.2s ease, transform 0.2s ease;';
+
+  btn.addEventListener('mouseenter', function() {
+    btn.style.color = 'rgba(255, 255, 255, 0.9)';
+  });
+  btn.addEventListener('mouseleave', function() {
+    btn.style.color = 'rgba(255, 255, 255, 0.35)';
+  });
+
+  document.body.appendChild(btn);
+
+  btn.addEventListener('click', function(e) {
+    e.stopPropagation();
+    if (isPlaying) stopMusic();
+    else startMusic();
+  });
+
+  // 玩家點第一下畫面時自動開始播放
+  document.addEventListener('click', function firstClick(e) {
+    if (e.target !== btn && !isPlaying) {
+      startMusic();
+    }
+    document.removeEventListener('click', firstClick);
+  });
+})();
+['village1.webp', 'tio.webp'].forEach(function(src) {
+  var img = new Image();
+  img.src = src;
 });</script><tw-passagedata pid="1" name="Blad-pieniek" tags="" position="550,425" size="100,100">{
 &lt;style&gt;
   html, body {
@@ -568,6 +770,7 @@ document.addEventListener('mousemove', function (e) {
     height: 100vh !important;
     max-height: 100vh !important;
     overflow: hidden !important;
+    background-color: #1b1f3a !important;
   }
 
   tw-story {
@@ -579,11 +782,11 @@ document.addEventListener('mousemove', function (e) {
     align-items: flex-start !important;
     justify-content: center !important;
     padding: 24px 20px 16px 20px !important;
+    background-color: #1b1f3a !important;
     background-image: linear-gradient(rgba(15, 20, 40, 0.35), rgba(15, 20, 40, 0.35)), url(&#39;village1.webp&#39;) !important;
     background-size: cover !important;
     background-position: center !important;
     background-repeat: no-repeat !important;
-    background-attachment: fixed !important;
   }
 
   tw-passage {
@@ -594,6 +797,7 @@ document.addEventListener('mousemove', function (e) {
     padding: 0 !important;
     animation: none !important;
     transform: none !important;
+    transition: none !important;
   }
 
   /* 徹底隱藏 Harlowe 自動產生的換行空白 */
@@ -601,7 +805,7 @@ document.addEventListener('mousemove', function (e) {
     display: none !important;
   }
 
-  /* 2. 第一幕：旁白文字舞台 */
+  /* 2. 第一幕：旁白文字舞台（移除 opacity: 0 避免進場閃爍） */
   .intro-stage {
     display: flex;
     flex-direction: column;
@@ -609,12 +813,8 @@ document.addEventListener('mousemove', function (e) {
     text-align: center;
     gap: 14px;
     padding-top: 12px;
-    animation: gentleAppear 0.5s ease forwards;
-  }
-
-  @keyframes gentleAppear {
-    from { opacity: 0; transform: translateY(8px); }
-    to   { opacity: 1; transform: translateY(0); }
+    opacity: 1;
+    animation: none;
   }
 
   .intro-text-card {
@@ -654,7 +854,6 @@ document.addEventListener('mousemove', function (e) {
     align-items: center;
     text-align: center;
     gap: 8px;
-    animation: gentleAppear 0.45s ease forwards;
   }
 
   .quiz-question {
@@ -684,7 +883,6 @@ document.addEventListener('mousemove', function (e) {
     border-radius: 50px !important;
   }
 &lt;/style&gt;
-
 &lt;div class=&quot;clean-stage&quot;&gt;
 |scena&gt;[
   &lt;div class=&quot;intro-stage&quot;&gt;
@@ -1229,6 +1427,67 @@ document.addEventListener('mousemove', function (e) {
     .char-arena { width: 100px; height: 96px; }
     .quiz-card { padding: 6px 10px; font-size: 0.84em; }
   }
+  tw-story {
+    padding: 6px 12px 6px 12px !important;
+  }
+  .anime-stage {
+    gap: 3px !important;
+  }
+  .anime-hud {
+    padding: 2px 16px !important;
+    font-size: 1.15em !important;
+  }
+  .speech-bubble {
+    padding: 3px 12px !important;
+    font-size: 0.8em !important;
+    line-height: 1.2 !important;
+  }
+  .char-arena {
+    width: 96px !important;
+    height: 92px !important;
+  }
+  .hero-photo {
+    max-height: 90px !important;
+    margin: 0 auto !important;
+  }
+  .grape-progress-wrap {
+    padding: 3px 12px 5px 12px !important;
+  }
+  .grape-stats-row {
+    font-size: 0.78em !important;
+    margin-bottom: 2px !important;
+  }
+  .grape-progress-track {
+    height: 8px !important;
+  }
+  .quiz-card {
+    width: 98% !important;
+    max-width: 560px !important;
+    padding: 7px 12px !important;
+    line-height: 1.22 !important;
+  }
+  .quiz-question {
+    font-size: 0.88em !important;
+    margin: 0 0 5px 0 !important;
+    line-height: 1.22 !important;
+  }
+  .quiz-options {
+    gap: 4px !important;
+  }
+  .quiz-options tw-link {
+    width: 100% !important;
+    box-sizing: border-box !important;
+    padding: 4px 10px !important;
+    margin: 0 !important;
+    font-size: 0.82em !important;
+    line-height: 1.18 !important;
+    border-radius: 10px !important;
+  }
+  .feedback-pill {
+    margin-top: 4px !important;
+    padding: 2px 8px !important;
+    font-size: 0.78em !important;
+  }
 &lt;/style&gt;\
 (set: $czas to 36)\
 (set: $zjedzone to 0)\
@@ -1242,7 +1501,7 @@ document.addEventListener('mousemove', function (e) {
     &lt;div class=&quot;hud-item&quot;&gt;&lt;img class=&quot;hud-icon&quot; src=&quot;bell.webp&quot; alt=&quot;Dzwon&quot;&gt; |dzwon&gt;[**$dzwonki**] / 12&lt;/div&gt;
   &lt;/div&gt;
 
-  &lt;div class=&quot;speech-bubble&quot;&gt;|dymek&gt;[O północy zaczyna się wyzwanie! Odpowiedz na 6 pytań i zjedz 12 winogron!]&lt;/div&gt;
+  &lt;div class=&quot;speech-bubble&quot;&gt;|dymek&gt;[O północy zaczyna się wyzwanie! Odpowiedz na 8 pytań i zjedz 12 winogron!]&lt;/div&gt;
 
   &lt;div class=&quot;char-arena&quot;&gt;
     |owoc&gt;[]
@@ -1252,7 +1511,7 @@ document.addEventListener('mousemove', function (e) {
   &lt;div class=&quot;grape-progress-wrap&quot;&gt;
     &lt;div class=&quot;grape-stats-row&quot;&gt;
       &lt;span&gt;Winogrona: |licznik&gt;[**0** / 12]&lt;/span&gt;
-      &lt;span&gt;Pytanie: |numer-pytania&gt;[**1** / 6]&lt;/span&gt;
+      &lt;span&gt;Pytanie: |numer-pytania&gt;[**1** / 8]&lt;/span&gt;
     &lt;/div&gt;
     &lt;div class=&quot;grape-progress-track&quot;&gt;
       |pasek&gt;[&lt;div class=&quot;grape-progress-fill&quot; style=&quot;width: 0%;&quot;&gt;&lt;/div&gt;]
@@ -1336,9 +1595,25 @@ window.playBell = function() {
     background-position: center !important;
     background-repeat: no-repeat !important;
     background-attachment: fixed !important;
+  tw-story {
+    padding-top: 12px !important;
+    padding-bottom: 10px !important;
+  }
+  .etap-badge {
+    margin-bottom: 6px !important;
+  }
+  p, .intro-text-card {
+    margin-top: 4px !important;
+    margin-bottom: 8px !important;
+    line-height: 1.38 !important;
+  }
+  tw-link {
+    padding: 8px 18px !important;
+    margin: 4px auto !important;
+    line-height: 1.2 !important;  
   }
 &lt;/style&gt;&lt;div class=&quot;etap-badge&quot;&gt;Etap 3: Día de los Reyes Magos (5–6 stycznia - Święto Trzech Króli)&lt;/div&gt;
-Wieczorem 5 stycznia czyścisz buty i stawiasz je przy drzwiach. W niektórych rodzinach zostawia się także wodę lub jedzenie dla Trzech Króli i ich wielbłądów. Teraz odpowiedz szczerze: **Czy byłeś/aś w tym roku grzeczny/a?**
+Po południu 5 stycznia ulicami miast przechodzą barwne kawalkady, a dzieci wrzucają listy do specjalnych skrzynek pocztowych. Wieczorem czyścisz buty i stawiasz je przy drzwiach — w niektórych rodzinach zostawia się także wodę lub jedzenie dla Trzech Króli i ich wielbłądów. Teraz odpowiedz szczerze: **Czy byłeś/aś w tym roku grzeczny/a?**
 
 [[Tak, byłem/am bardzo grzeczny/a i pilnie uczyłem/am się hiszpańskiego!-&gt;Final-grzeczny]]
 [[Szczerze mówiąc, trochę rozrabiałem/am w tym roku...-&gt;niegrzeczny]]</tw-passagedata><tw-passagedata pid="7" name="Etap3-grzeczny-blad" tags="" position="800,725" size="100,100">&lt;style&gt;
@@ -1348,9 +1623,25 @@ Wieczorem 5 stycznia czyścisz buty i stawiasz je przy drzwiach. W niektórych r
     background-position: center !important;
     background-repeat: no-repeat !important;
     background-attachment: fixed !important;
+  tw-story {
+    padding-top: 12px !important;
+    padding-bottom: 10px !important;
+  }
+  .etap-badge {
+    margin-bottom: 6px !important;
+  }
+  p, .intro-text-card {
+    margin-top: 4px !important;
+    margin-bottom: 8px !important;
+    line-height: 1.38 !important;
+  }
+  tw-link {
+    padding: 8px 18px !important;
+    margin: 4px auto !important;
+    line-height: 1.2 !important;
   }
 &lt;/style&gt;&lt;div class=&quot;etap-badge&quot;&gt;Etap 3: Día de los Reyes Magos (5–6 stycznia - Święto Trzech Króli)&lt;/div&gt;
-Wieczorem 5 stycznia czyścisz buty i stawiasz je przy drzwiach. W niektórych rodzinach zostawia się także wodę lub jedzenie dla Trzech Króli i ich wielbłądów. Teraz odpowiedz szczerze: **Czy byłeś/aś w tym roku grzeczny/a?**
+Po południu 5 stycznia ulicami miast przechodzą barwne kawalkady, a dzieci wrzucają listy do specjalnych skrzynek pocztowych. Wieczorem czyścisz buty i stawiasz je przy drzwiach — w niektórych rodzinach zostawia się także wodę lub jedzenie dla Trzech Króli i ich wielbłądów. Teraz odpowiedz szczerze: **Czy byłeś/aś w tym roku grzeczny/a?**
 
 [[Tak, byłem/am bardzo grzeczny/a i pilnie uczyłem/am się hiszpańskiego!-&gt;Final-grzeczny]]
 [[Szczerze mówiąc, trochę rozrabiałem/am w tym roku...-&gt;niegrzeczny]]</tw-passagedata><tw-passagedata pid="8" name="Final-grzeczny" tags="" position="575,850" size="100,100">&lt;style&gt;
@@ -1360,6 +1651,57 @@ Wieczorem 5 stycznia czyścisz buty i stawiasz je przy drzwiach. W niektórych r
     background-position: center !important;
     background-repeat: no-repeat !important;
     background-attachment: fixed !important;
+  }
+  tw-story {
+    padding-top: 8px !important;
+    padding-bottom: 8px !important;
+  }
+  p {
+    margin: 4px 0 !important;
+    line-height: 1.3 !important;
+  }
+  /* 把蛋糕圖片稍微縮小一點，讓下面的選項往上移 */
+  img {
+    max-height: 115px !important;
+    width: auto !important;
+    margin: 4px auto !important;
+  }
+  tw-link {
+    padding: 8px 18px !important;
+    margin: 5px auto !important;
+    line-height: 1.2 !important;
+  }
+  /* 1. 讓整頁從上方適中位置開始，不再切到標題 */
+  tw-story {
+    padding-top: 18px !important;
+    padding-bottom: 12px !important;
+    display: flex !important;
+    align-items: flex-start !important;
+  }
+
+  /* 2. 徹底隱藏 Harlowe 自動產生的多餘換行（消除蛋糕圖與問題之間的空白） */
+  tw-passage br {
+    display: none !important;
+  }
+
+  /* 3. 把段落、蛋糕圖的上下間距壓緊 */
+  tw-passage p {
+    margin: 6px 0 !important;
+    line-height: 1.35 !important;
+  }
+  tw-passage img {
+    display: block !important;
+    margin: 10px auto !important;
+    max-height: 130px !important;
+    width: auto !important;
+  }
+
+  /* 4. 讓下面兩個按鈕緊湊排列，不要折成太多行 */
+  tw-link {
+    display: inline-block !important;
+    margin: 6px 0 !important;
+    padding: 8px 20px !important;
+    line-height: 1.25 !important;
   }
 &lt;/style&gt;**Poranek 6 stycznia:**
 
@@ -1377,7 +1719,7 @@ Który kawałek wybierasz?
     background-position: center !important;
     background-repeat: no-repeat !important;
     background-attachment: fixed !important;
-  }
+  }  
 &lt;/style&gt;&lt;div style=&quot;text-align:center;&quot;&gt;&lt;img class=&quot;story-prop-float&quot; src=&quot;king cake.webp&quot; style=&quot;width:130px; height:auto;&quot; alt=&quot;Roscón de Reyes&quot;&gt;&lt;/div&gt;&lt;p style=&quot;margin: 6px 0;&quot;&gt;&lt;strong&gt;Ale nie martw się, w Hiszpanii jest zrobiony z cukru i można go zjeść!&lt;/strong&gt;&lt;/p&gt;&lt;p style=&quot;margin: 6px 0;&quot;&gt;Teraz cała rodzina kroi &lt;strong&gt;Roscón de Reyes (Ciasto Trzech Króli)&lt;/strong&gt;. Który kawałek wybierasz?&lt;/p&gt;&lt;div style=&quot;margin-top: 12px; display: flex; flex-direction: column; gap: 8px; align-items: center;&quot;&gt;[[Kawałek po lewej stronie z kandyzowanymi owocami-&gt;Koniec-Krol]][[Kawałek po prawej stronie z największą ilością bitej śmietany-&gt;Koniec-Fasolka]]&lt;/div&gt;</tw-passagedata><tw-passagedata pid="10" name="Koniec-Fasolka" tags="" position="637.5,975" size="100,100">&lt;style&gt;
   tw-story {
     background-image: linear-gradient(rgba(15, 20, 40, 0.35), rgba(15, 20, 40, 0.35)), url(&#39;three king.webp&#39;) !important;
@@ -1722,44 +2064,7 @@ Trafiłeś/aś na ukrytą w cieście figurkę (**la figurita**)! Załóż papier
       });
     }
   })();
-&lt;/script&gt;</tw-passagedata><tw-passagedata pid="12" name="Refleksja" tags="" position="825,975" size="100,100">&lt;style&gt;
-  tw-story {
-    background-image: linear-gradient(rgba(15, 20, 40, 0.35), rgba(15, 20, 40, 0.35)), url(&#39;final-bg.webp&#39;) !important;
-    background-size: cover !important;
-    background-position: center !important;
-    background-repeat: no-repeat !important;
-    background-attachment: fixed !important;
-  }
-  .learning-check {
-    padding: 14px 18px !important;
-    margin: 14px 0 !important;
-    line-height: 1.5 !important;
-    background: rgba(35, 38, 66, 0.88) !important;
-  }
-  .learning-check strong {
-    display: block !important;
-    margin-bottom: 8px !important;
-  }
-  .learning-check ul {
-    margin: 0 !important;
-    padding-left: 18px !important;
-  }
-  .learning-check li {
-    margin-bottom: 6px !important;
-  }
-  .learning-check li:last-child {
-    margin-bottom: 0 !important;
-  }
-  .learning-check br {
-    display: none !important;
-  }
-&lt;/style&gt;**¡Fin de la aventura! — Reflexión**
-
-Zanim zakończymy, odpowiedz samodzielnie na czacie Teams:
-
-1. Który zwyczaj z dzisiejszej gry był dla Ciebie nowy?
-2. Który element hiszpańskich świąt najbardziej Cię zaskoczył?
-3. Który zwyczaj chciał(a)byś wypróbować i dlaczego?&lt;aside class=&quot;learning-check&quot;&gt;&lt;strong&gt;Sprawdź, czy pamiętasz&lt;/strong&gt;&lt;ul&gt;&lt;li&gt;Tió de Nadal — tradycja katalońska.&lt;/li&gt;&lt;li&gt;12 winogron — sylwestrowa północ, 12 miesięcy szczęścia.&lt;/li&gt;&lt;li&gt;Roscón de Reyes — ciasto związane ze Świętem Trzech Króli; może zawierać figurkę i fasolkę.&lt;/li&gt;&lt;/ul&gt;&lt;/aside&gt;**Dziękujemy za udział! ¡Feliz Navidad! 🎄**</tw-passagedata><tw-passagedata pid="13" name="niegrzeczny" tags="" position="850,850" size="100,100">&lt;style&gt;
+&lt;/script&gt;</tw-passagedata><tw-passagedata pid="12" name="niegrzeczny" tags="" position="850,850" size="100,100">&lt;style&gt;
   tw-story {
     background-image: linear-gradient(rgba(15, 20, 40, 0.35), rgba(15, 20, 40, 0.35)), url(&#39;three king.webp&#39;) !important;
     background-size: cover !important;
@@ -1776,7 +2081,7 @@ Zanim zakończymy, odpowiedz samodzielnie na czacie Teams:
 &lt;p style=&quot;margin: 6px 0;&quot;&gt;&lt;strong&gt;Pamiętaj:&lt;/strong&gt; Prezenty dostają tylko grzeczne dzieci! Postaraj się być grzecznym w przyszłym roku!&lt;/p&gt;\
 &lt;div style=&quot;margin-top: 12px;&quot;&gt;\
 [[Obiecuję, że będę grzeczny/a!-&gt;Final-niegrzeczny]]\
-&lt;/div&gt;</tw-passagedata><tw-passagedata pid="14" name="start" tags="" position="575,225" size="100,100">&lt;style&gt;
+&lt;/div&gt;</tw-passagedata><tw-passagedata pid="13" name="start" tags="" position="575,225" size="100,100">&lt;style&gt;
   tw-story {
     background-image: url(&#39;start-bg.webp&#39;) !important;
     background-size: cover !important;
@@ -2256,7 +2561,7 @@ Zanim zakończymy, odpowiedz samodzielnie na czacie Teams:
   setTimeout(setupStartInfo, 10);
   setTimeout(setupGrapeShortcut, 10);
 })();
-&lt;/script&gt;</tw-passagedata><tw-passagedata pid="15" name="winogrona-blad" tags="" position="800,475" size="100,100">**¡Cuidado! (Uwaga!)**
+&lt;/script&gt;</tw-passagedata><tw-passagedata pid="14" name="winogrona-blad" tags="" position="800,475" size="100,100">**¡Cuidado! (Uwaga!)**
 Zegar przestał bić, zanim zjadłeś/aś wszystkie winogrona! Pamiętaj: jedno uderzenie dzwonu co 3 sekundy – musisz jeść szybciej!
 &lt;style&gt;
   tw-story {
@@ -2269,7 +2574,8 @@ Zegar przestał bić, zanim zjadłeś/aś wszystkie winogrona! Pamiętaj: jedno 
 &lt;div style=&quot;text-align:center;&quot;&gt;
   &lt;img src=&quot;girl with grapes_7_not finish.webp&quot; style=&quot;width:170px; border-radius:16px;&quot; alt=&quot;Nie udało się&quot;&gt;
 &lt;/div&gt;
-[[Spróbuj ponownie w następnym roku!-&gt;Etap3-grzeczny-blad]]</tw-passagedata><tw-passagedata pid="16" name="winogrono-finish" tags="" position="650,575" size="100,100">&lt;style&gt;
+[[Spróbuj ponownie w następnym roku!-&gt;Etap3-grzeczny-blad]]
+&lt;script&gt;localStorage.setItem(&#39;grapeDone&#39;, &#39;1&#39;);&lt;/script&gt;</tw-passagedata><tw-passagedata pid="15" name="winogrono-finish" tags="" position="650,575" size="100,100">&lt;style&gt;
   tw-story {
     background-image: linear-gradient(rgba(15, 20, 40, 0.42), rgba(15, 20, 40, 0.42)), url(&#39;lapuertadelsol.webp&#39;) !important;
     background-size: cover !important;
@@ -2281,10 +2587,11 @@ Zegar przestał bić, zanim zjadłeś/aś wszystkie winogrona! Pamiętaj: jedno 
     text-align: center;
     max-width: 680px;
     margin: 0 auto;
+    position: relative;
   }
   .finish-girl {
-    width: 190px;
-    max-width: 55vw;
+    width: 170px;
+    max-width: 45vw;
     height: auto;
     display: block;
     margin: 8px auto 12px auto;
@@ -2293,7 +2600,7 @@ Zegar przestał bić, zanim zjadłeś/aś wszystkie winogrona! Pamiętaj: jedno 
   }
   @keyframes happyBounce {
     0%, 100% { transform: translateY(0); }
-    50%      { transform: translateY(-6px); }
+    50% { transform: translateY(-6px); }
   }
   .learning-check {
     padding: 12px 18px !important;
@@ -2305,13 +2612,228 @@ Zegar przestał bić, zanim zjadłeś/aś wszystkie winogrona! Pamiętaj: jedno 
     display: block !important;
     margin-bottom: 6px !important;
   }
-  .learning-check br,
-  .finish-wrap br {
+  .learning-check br, .finish-wrap br, #cavaModal br {
     display: none !important;
+  }
+
+  /* 外面的 Cava 酒杯：懸浮在畫面右邊 */
+  .cava-float-trigger {
+    position: fixed;
+    right: 28px;
+    top: 50%;
+    transform: translateY(-50%);
+    z-index: 900;
+    cursor: pointer;
+    text-align: center;
+    transition: transform 0.25s ease, filter 0.25s ease;
+    filter: drop-shadow(0 0 8px rgba(255, 215, 0, 0.45));
+  }
+  .cava-float-trigger:hover {
+    transform: translateY(-50%) scale(1.12) rotate(3deg);
+    filter: drop-shadow(0 0 20px rgba(255, 215, 0, 0.95)) brightness(1.12);
+  }
+  .cava-float-img {
+    width: 115px;
+    height: auto;
+    display: block;
+    margin: 0 auto;
+    animation: cavaFloat 2.6s ease-in-out infinite;
+  }
+  @keyframes cavaFloat {
+    0%, 100% { transform: translateY(0); }
+    50% { transform: translateY(-8px); }
+  }
+  .cava-float-hint {
+    margin-top: 4px;
+    font-size: 0.78em;
+    font-weight: bold;
+    color: #f3cb55;
+    background: rgba(20, 22, 42, 0.82);
+    padding: 3px 10px;
+    border-radius: 12px;
+    border: 1px solid rgba(243, 203, 85, 0.6);
+    white-space: nowrap;
+  }
+
+  /* 彈出對話框（類維基百科圖片燈箱樣式） */
+  .cava-modal-overlay {
+    position: fixed !important;
+    inset: 0 !important;
+    background: rgba(10, 12, 25, 0.82) !important;
+    display: none;
+    align-items: center !important;
+    justify-content: center !important;
+    z-index: 9999 !important;
+    backdrop-filter: blur(4px);
+    padding: 16px;
+    box-sizing: border-box;
+  }
+  .cava-modal-overlay.is-open {
+    display: flex !important;
+  }
+  .cava-modal {
+    position: relative;
+    background: rgba(28, 31, 56, 0.97);
+    border: 3px solid #f3cb55;
+    border-radius: 18px;
+    padding: 20px 24px;
+    max-width: 480px;
+    width: 92%;
+    max-height: 90vh;
+    overflow-y: auto;
+    box-shadow: 0 12px 36px rgba(0, 0, 0, 0.65);
+    text-align: center;
+    color: #fff3dc;
+    box-sizing: border-box;
+  }
+  .cava-x-btn {
+    position: absolute;
+    top: 10px;
+    right: 12px;
+    width: 32px;
+    height: 32px;
+    border-radius: 50%;
+    border: 1px solid rgba(255, 243, 220, 0.45);
+    background: rgba(255, 255, 255, 0.1);
+    color: #fff3dc;
+    font-size: 20px;
+    line-height: 1;
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+  .cava-x-btn:hover {
+    background: #e76f51;
+    border-color: #fff3dc;
+  }
+  .cava-modal-img {
+    width: 120px;
+    height: auto;
+    display: block;
+    margin: 0 auto 8px auto;
+    filter: drop-shadow(0 4px 10px rgba(255, 215, 0, 0.35));
+  }
+  .cava-modal h3 {
+    color: #f3cb55;
+    margin: 4px 0 8px 0;
+    font-size: 1.25em;
+  }
+  .cava-modal p {
+    margin: 6px 0;
+    line-height: 1.45;
+    font-size: 0.95em;
+  }
+  .cava-btn-group {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    margin-top: 14px;
+  }
+  .cava-opt-btn {
+    background: #2b3053;
+    color: #fff3dc;
+    border: 2px solid rgba(255, 243, 220, 0.45);
+    border-radius: 12px;
+    padding: 10px 14px;
+    font-size: 0.98em;
+    cursor: pointer;
+    font-weight: bold;
+    transition: all 0.18s ease;
+  }
+  .cava-opt-btn:hover {
+    background: #e76f51;
+    border-color: #fff3dc;
+    transform: translateY(-1px);
+  }
+  .cava-action-btn {
+    background: #f3cb55;
+    color: #181a30;
+    border: none;
+    border-radius: 26px;
+    padding: 8px 24px;
+    font-size: 0.98em;
+    font-weight: bold;
+    cursor: pointer;
+    margin-top: 14px;
+  }
+  .cava-action-btn:hover {
+    background: #fff3dc;
+  }
+.cava-float-hint {
+    background: transparent !important;
+    border: none !important;
+    box-shadow: none !important;
+    padding: 0 !important;
+    text-shadow: 0 2px 6px rgba(0, 0, 0, 0.95) !important;
+  }
+/* 把 Cava 彈窗改成橫寬版並壓縮上下間距，避免出現捲軸 */
+  .cava-modal, #cavaModalBox {
+    width: 90vw !important;
+    max-width: 780px !important;
+    max-height: 92vh !important;
+    padding: 16px 28px !important;
+    overflow: hidden !important;
+    box-sizing: border-box !important;
+  }
+
+  .cava-modal-img {
+    max-height: 95px !important;
+    width: auto !important;
+    margin: 0 auto 8px auto !important;
+    display: block !important;
+  }
+
+  .cava-modal h2, .cava-modal h3 {
+    margin: 4px 0 6px 0 !important;
+    line-height: 1.2 !important;
+  }
+
+  .cava-modal p {
+    margin: 6px 0 !important;
+    font-size: 0.96em !important;
+    line-height: 1.38 !important;
+  }
+
+  .cava-action-btn {
+    margin-top: 10px !important;
+    padding: 8px 26px !important;
   }
 &lt;/style&gt;(set: $winogronaDone to true)&lt;div class=&quot;finish-wrap&quot;&gt;**¡Felicidades!**
 
-**Udało Ci się zjeść wszystkie 12 winogron!**&lt;img class=&quot;finish-girl&quot; src=&quot;girl with grapes_5_finish.webp&quot; alt=&quot;Szczęśliwa dziewczynka po zjedzeniu 12 winogron&quot;&gt;&lt;aside class=&quot;learning-check&quot;&gt;&lt;strong&gt;Co właśnie przeżyłeś/aś?&lt;/strong&gt;W Hiszpanii popularny zwyczaj nakazuje zjeść 12 winogron przy 12 uderzeniach zegara o północy w noc sylwestrową. Każde winogrono symbolizuje szczęście w jednym miesiącu nadchodzącego roku.&lt;/aside&gt;[[Dalej-&gt;Etap3-grzeczny]]&lt;/div&gt;</tw-passagedata><tw-passagedata pid="17" name="Grape-Q1" tags="" position="150,300" size="100,100">&lt;div class=&quot;quiz-question&quot;&gt;1. Jak po hiszpańsku mówi się „Wesołych Świąt”?&lt;/div&gt;
+**Udało Ci się zjeść wszystkie 12 winogron!**&lt;img class=&quot;finish-girl&quot; src=&quot;girl with grapes_5_finish.webp&quot; alt=&quot;Szczęśliwa dziewczynka po zjedzeniu 12 winogron&quot;&gt;&lt;aside class=&quot;learning-check&quot;&gt;&lt;strong&gt;Co właśnie przeżyłeś/aś?&lt;/strong&gt;W Hiszpanii popularny zwyczaj nakazuje zjeść 12 winogron przy 12 uderzeniach zegara o północy w noc sylwestrową. Każde winogrono symbolizuje szczęście w jednym miesiącu nadchodzącego roku.&lt;/aside&gt;[[Dalej-&gt;Etap3-grzeczny]]&lt;/div&gt;&lt;div id=&quot;cavaTrigger&quot; class=&quot;cava-float-trigger&quot; title=&quot;Kliknij, aby odkryć sekret!&quot;&gt;&lt;img class=&quot;cava-float-img&quot; src=&quot;cava-ring.webp&quot; alt=&quot;Cava i pierścionek&quot;&gt;&lt;div class=&quot;cava-float-hint&quot;&gt;✨ Kliknij!&lt;/div&gt;&lt;/div&gt;&lt;div id=&quot;cavaModal&quot; class=&quot;cava-modal-overlay&quot;&gt;&lt;div class=&quot;cava-modal&quot; id=&quot;cavaModalBox&quot;&gt;&lt;button type=&quot;button&quot; class=&quot;cava-x-btn&quot; id=&quot;cavaCloseX&quot; aria-label=&quot;Zamknij&quot;&gt;×&lt;/button&gt;&lt;img class=&quot;cava-modal-img&quot; src=&quot;cava-ring.webp&quot; alt=&quot;Cava i pierścionek&quot;&gt;&lt;div id=&quot;cavaStateQuiz&quot;&gt;&lt;h3&gt;Hiszpański toast sylwestrowy!&lt;/h3&gt;&lt;p&gt;Wznosząc toast hiszpańską cavą, Hiszpanie wrzucają coś szczególnego do kieliszka na szczęście. Co to takiego?&lt;/p&gt;&lt;div class=&quot;cava-btn-group&quot;&gt;&lt;button type=&quot;button&quot; class=&quot;cava-opt-btn&quot; id=&quot;cavaOptGold&quot;&gt;A. Złoty pierścionek&lt;/button&gt;&lt;button type=&quot;button&quot; class=&quot;cava-opt-btn&quot; id=&quot;cavaOptSilver&quot;&gt;B. Srebrny pierścionek&lt;/button&gt;&lt;/div&gt;&lt;/div&gt;&lt;div id=&quot;cavaStateOk&quot; style=&quot;display:none;&quot;&gt;&lt;h3&gt;¡Exacto! (Dokładnie tak!)&lt;/h3&gt;&lt;p style=&quot;color:#f3cb55; font-weight:bold;&quot;&gt;Odpowiedź prawidłowa... ale pierścionka i tak nie dostaniesz! &lt;/p&gt;&lt;p style=&quot;text-align:left;&quot;&gt;W sylwestrową noc wiele hiszpańskich rodzin wrzuca &lt;strong&gt;złoty pierścionek&lt;/strong&gt; do kieliszka z musującą &lt;strong&gt;Cavą&lt;/strong&gt; — ma to zapewnić dobrobyt i szczęście w nowym roku!&lt;/p&gt;&lt;p style=&quot;color:#f3cb55; font-style:italic;&quot;&gt;Tradycyjny toast: &lt;strong&gt;„¡Arriba, abajo, al centro y adentro!”&lt;/strong&gt; (W górę, w dół, do środka i do wnętrza!)&lt;/p&gt;&lt;button type=&quot;button&quot; class=&quot;cava-action-btn&quot; id=&quot;cavaCloseOk&quot;&gt;Zamknij&lt;/button&gt;&lt;/div&gt;&lt;div id=&quot;cavaStateErr&quot; style=&quot;display:none;&quot;&gt;&lt;h3&gt;¡Ay, no! To nie srebro!&lt;/h3&gt;&lt;p&gt;Srebro to za mało na hiszpańską fortunę! Spróbuj jeszcze raz — co błyszczy bardziej?&lt;/p&gt;&lt;button type=&quot;button&quot; class=&quot;cava-action-btn&quot; id=&quot;cavaRetry&quot;&gt;Spróbuj ponownie&lt;/button&gt;&lt;/div&gt;&lt;/div&gt;&lt;/div&gt;&lt;script&gt;
+  (function() {
+    var trigger = document.getElementById(&#39;cavaTrigger&#39;);
+    var modal = document.getElementById(&#39;cavaModal&#39;);
+    var closeX = document.getElementById(&#39;cavaCloseX&#39;);
+    var optGold = document.getElementById(&#39;cavaOptGold&#39;);
+    var optSilver = document.getElementById(&#39;cavaOptSilver&#39;);
+    var closeOk = document.getElementById(&#39;cavaCloseOk&#39;);
+    var retryBtn = document.getElementById(&#39;cavaRetry&#39;);
+    var sQuiz = document.getElementById(&#39;cavaStateQuiz&#39;);
+    var sOk = document.getElementById(&#39;cavaStateOk&#39;);
+    var sErr = document.getElementById(&#39;cavaStateErr&#39;);
+
+    function showState(state) {
+      if (sQuiz) sQuiz.style.display = (state === &#39;quiz&#39;) ? &#39;block&#39; : &#39;none&#39;;
+      if (sOk) sOk.style.display = (state === &#39;ok&#39;) ? &#39;block&#39; : &#39;none&#39;;
+      if (sErr) sErr.style.display = (state === &#39;err&#39;) ? &#39;block&#39; : &#39;none&#39;;
+    }
+    function closeModal() {
+      if (modal) modal.classList.remove(&#39;is-open&#39;);
+      showState(&#39;quiz&#39;);
+    }
+
+    if (trigger) trigger.addEventListener(&#39;click&#39;, function() { showState(&#39;quiz&#39;); modal.classList.add(&#39;is-open&#39;); });
+    if (closeX) closeX.addEventListener(&#39;click&#39;, closeModal);
+    if (closeOk) closeOk.addEventListener(&#39;click&#39;, closeModal);
+    if (retryBtn) retryBtn.addEventListener(&#39;click&#39;, function() { showState(&#39;quiz&#39;); });
+    if (optGold) optGold.addEventListener(&#39;click&#39;, function() { showState(&#39;ok&#39;); });
+    if (optSilver) optSilver.addEventListener(&#39;click&#39;, function() { showState(&#39;err&#39;); });
+    if (modal) modal.addEventListener(&#39;click&#39;, function(e) { if (e.target === modal) closeModal(); });
+  })();
+&lt;/script&gt;
+&lt;script&gt;localStorage.setItem(&#39;grapeDone&#39;, &#39;1&#39;);&lt;/script&gt;</tw-passagedata><tw-passagedata pid="16" name="Grape-Q1" tags="" position="150,300" size="100,100">&lt;div class=&quot;quiz-question&quot;&gt;1. Jak po hiszpańsku mówi się „Wesołych Świąt”?&lt;/div&gt;
 &lt;div class=&quot;quiz-options&quot;&gt;
 (link: &quot;A. ¡Feliz Navidad!&quot;)[
 (set: $zjedzone to $zjedzone + 2)
@@ -2319,7 +2841,7 @@ Zegar przestał bić, zanim zjadłeś/aś wszystkie winogrona! Pamiętaj: jedno 
 (set: $procent to (round: ($zjedzone / 12) * 100))
 (set: $pauza to true)
 (replace: ?licznik)[**$zjedzone** / 12]
-(replace: ?numer-pytania)[**$pytanie** / 6]
+(replace: ?numer-pytania)[**$pytanie** / 8]
 (replace: ?pasek)[(print: &#39;&lt;div class=&quot;grape-progress-fill&quot; style=&quot;width:&#39; + (str: $procent) + &#39;%;&quot;&gt;&lt;/div&gt;&#39;)]
 (replace: ?owoc)[&lt;div class=&quot;flying-grape&quot;&gt;🍇 🍇&lt;/div&gt;]
 (replace: ?obrazek)[&lt;img class=&quot;hero-photo chew-bounce&quot; src=&quot;girl with grapes_4_finish one.webp&quot; alt=&quot;Mniam&quot;&gt;]
@@ -2336,7 +2858,7 @@ Zegar przestał bić, zanim zjadłeś/aś wszystkie winogrona! Pamiętaj: jedno 
 (link: &quot;C. Nie pamiętam&quot;)[
 (replace: ?feedback)[&lt;div class=&quot;feedback-pill feedback-err&quot;&gt;Spróbuj jeszcze raz!&lt;/div&gt;]
 ]
-&lt;/div&gt;</tw-passagedata><tw-passagedata pid="18" name="Grape-Q2" tags="" position="150,200" size="100,100">&lt;div class=&quot;quiz-question&quot;&gt;2. Czy w Hiszpanii istnieje postać Świętego Mikołaja (Papá Noel)?&lt;/div&gt;
+&lt;/div&gt;</tw-passagedata><tw-passagedata pid="17" name="Grape-Q2" tags="" position="150,200" size="100,100">&lt;div class=&quot;quiz-question&quot;&gt;2. Czy w Hiszpanii istnieje postać Świętego Mikołaja (Papá Noel)?&lt;/div&gt;
 &lt;div class=&quot;quiz-options&quot;&gt;
 (link: &quot;A. Tak&quot;)[
 (set: $zjedzone to $zjedzone + 2)
@@ -2344,7 +2866,7 @@ Zegar przestał bić, zanim zjadłeś/aś wszystkie winogrona! Pamiętaj: jedno 
 (set: $procent to (round: ($zjedzone / 12) * 100))
 (set: $pauza to true)
 (replace: ?licznik)[**$zjedzone** / 12]
-(replace: ?numer-pytania)[**$pytanie** / 6]
+(replace: ?numer-pytania)[**$pytanie** / 8]
 (replace: ?pasek)[(print: &#39;&lt;div class=&quot;grape-progress-fill&quot; style=&quot;width:&#39; + (str: $procent) + &#39;%;&quot;&gt;&lt;/div&gt;&#39;)]
 (replace: ?owoc)[&lt;div class=&quot;flying-grape&quot;&gt;🍇 🍇&lt;/div&gt;]
 (replace: ?obrazek)[&lt;img class=&quot;hero-photo chew-bounce&quot; src=&quot;girl with grapes_4_finish one.webp&quot; alt=&quot;Mniam&quot;&gt;]
@@ -2358,7 +2880,7 @@ Zegar przestał bić, zanim zjadłeś/aś wszystkie winogrona! Pamiętaj: jedno 
 (link: &quot;B. Nie&quot;)[
 (replace: ?feedback)[&lt;div class=&quot;feedback-pill feedback-err&quot;&gt;Spróbuj jeszcze raz!&lt;/div&gt;]
 ]
-&lt;/div&gt;</tw-passagedata><tw-passagedata pid="19" name="Grape-Q3" tags="" position="25,250" size="100,100">&lt;div class=&quot;quiz-question&quot;&gt;3. Kiedy Hiszpanie jedzą 12 winogron?&lt;/div&gt;
+&lt;/div&gt;</tw-passagedata><tw-passagedata pid="18" name="Grape-Q3" tags="" position="25,250" size="100,100">&lt;div class=&quot;quiz-question&quot;&gt;3. Kiedy Hiszpanie jedzą 12 winogron?&lt;/div&gt;
 &lt;div class=&quot;quiz-options&quot;&gt;
 (link: &quot;A. 36 sekund przed północą&quot;)[
 (replace: ?feedback)[&lt;div class=&quot;feedback-pill feedback-err&quot;&gt;Spróbuj jeszcze raz!&lt;/div&gt;]
@@ -2369,7 +2891,7 @@ Zegar przestał bić, zanim zjadłeś/aś wszystkie winogrona! Pamiętaj: jedno 
 (set: $procent to (round: ($zjedzone / 12) * 100))
 (set: $pauza to true)
 (replace: ?licznik)[**$zjedzone** / 12]
-(replace: ?numer-pytania)[**$pytanie** / 6]
+(replace: ?numer-pytania)[**$pytanie** / 8]
 (replace: ?pasek)[(print: &#39;&lt;div class=&quot;grape-progress-fill&quot; style=&quot;width:&#39; + (str: $procent) + &#39;%;&quot;&gt;&lt;/div&gt;&#39;)]
 (replace: ?owoc)[&lt;div class=&quot;flying-grape&quot;&gt;🍇 🍇&lt;/div&gt;]
 (replace: ?obrazek)[&lt;img class=&quot;hero-photo chew-bounce&quot; src=&quot;girl with grapes_4_finish one.webp&quot; alt=&quot;Mniam&quot;&gt;]
@@ -2383,7 +2905,7 @@ Zegar przestał bić, zanim zjadłeś/aś wszystkie winogrona! Pamiętaj: jedno 
 (link: &quot;C. W Wigilię o północy&quot;)[
 (replace: ?feedback)[&lt;div class=&quot;feedback-pill feedback-err&quot;&gt;Spróbuj jeszcze raz!&lt;/div&gt;]
 ]
-&lt;/div&gt;</tw-passagedata><tw-passagedata pid="20" name="Grape-Q4" tags="" position="325,225" size="100,100">&lt;div class=&quot;quiz-question&quot;&gt;4. Co symbolizuje 12 winogron?&lt;/div&gt;
+&lt;/div&gt;</tw-passagedata><tw-passagedata pid="19" name="Grape-Q4" tags="" position="325,225" size="100,100">&lt;div class=&quot;quiz-question&quot;&gt;4. Co symbolizuje 12 winogron?&lt;/div&gt;
 &lt;div class=&quot;quiz-options&quot;&gt;
 (link: &quot;A. Szczęście przez 12 miesięcy nowego roku&quot;)[
 (set: $zjedzone to $zjedzone + 2)
@@ -2391,7 +2913,7 @@ Zegar przestał bić, zanim zjadłeś/aś wszystkie winogrona! Pamiętaj: jedno 
 (set: $procent to (round: ($zjedzone / 12) * 100))
 (set: $pauza to true)
 (replace: ?licznik)[**$zjedzone** / 12]
-(replace: ?numer-pytania)[**$pytanie** / 6]
+(replace: ?numer-pytania)[**$pytanie** / 8]
 (replace: ?pasek)[(print: &#39;&lt;div class=&quot;grape-progress-fill&quot; style=&quot;width:&#39; + (str: $procent) + &#39;%;&quot;&gt;&lt;/div&gt;&#39;)]
 (replace: ?owoc)[&lt;div class=&quot;flying-grape&quot;&gt;🍇 🍇&lt;/div&gt;]
 (replace: ?obrazek)[&lt;img class=&quot;hero-photo chew-bounce&quot; src=&quot;girl with grapes_4_finish one.webp&quot; alt=&quot;Mniam&quot;&gt;]
@@ -2405,7 +2927,7 @@ Zegar przestał bić, zanim zjadłeś/aś wszystkie winogrona! Pamiętaj: jedno 
 (link: &quot;B. Dużo jedzenia przez cały rok&quot;)[
 (replace: ?feedback)[&lt;div class=&quot;feedback-pill feedback-err&quot;&gt;Spróbuj jeszcze raz!&lt;/div&gt;]
 ]
-&lt;/div&gt;</tw-passagedata><tw-passagedata pid="21" name="Grape-Q5" tags="" position="125,425" size="100,100">&lt;div class=&quot;quiz-question&quot;&gt;5. Co oznacza „El Gordo” w hiszpańskiej loterii bożonarodzeniowej?&lt;/div&gt;
+&lt;/div&gt;</tw-passagedata><tw-passagedata pid="20" name="Grape-Q5" tags="" position="125,425" size="100,100">&lt;div class=&quot;quiz-question&quot;&gt;5. Co oznacza „El Gordo” w hiszpańskiej loterii bożonarodzeniowej?&lt;/div&gt;
 &lt;div class=&quot;quiz-options&quot;&gt;
 (link: &quot;A. Całą pulę nagród &quot;)[
 (replace: ?feedback)[&lt;div class=&quot;feedback-pill feedback-err&quot;&gt;Spróbuj jeszcze raz!&lt;/div&gt;]
@@ -2416,7 +2938,7 @@ Zegar przestał bić, zanim zjadłeś/aś wszystkie winogrona! Pamiętaj: jedno 
 (set: $procent to (round: ($zjedzone / 12) * 100))
 (set: $pauza to true)
 (replace: ?licznik)[**$zjedzone** / 12]
-(replace: ?numer-pytania)[**$pytanie** / 6]
+(replace: ?numer-pytania)[**$pytanie** / 8]
 (replace: ?pasek)[(print: &#39;&lt;div class=&quot;grape-progress-fill&quot; style=&quot;width:&#39; + (str: $procent) + &#39;%;&quot;&gt;&lt;/div&gt;&#39;)]
 (replace: ?owoc)[&lt;div class=&quot;flying-grape&quot;&gt;🍇 🍇&lt;/div&gt;]
 (replace: ?obrazek)[&lt;img class=&quot;hero-photo chew-bounce&quot; src=&quot;girl with grapes_4_finish one.webp&quot; alt=&quot;Mniam&quot;&gt;]
@@ -2424,25 +2946,43 @@ Zegar przestał bić, zanim zjadłeś/aś wszystkie winogrona! Pamiętaj: jedno 
 (replace: ?feedback)[]
 (replace: ?quiz)[
 &lt;div class=&quot;feedback-pill feedback-ok&quot;&gt;„El Gordo” to przydomek głównej wygranej w loterii.&lt;/div&gt;
-(link: &quot;Następne pytanie →&quot;)[(set: $pauza to false)(replace: ?quiz)[(display: &quot;Grape-Q6&quot;)]]
+(link: &quot;Następne pytanie →&quot;)[(set: $pauza to false)(replace: ?quiz)[(display: &quot;Grape-Q6-Q7-Q8&quot;)]]
 ]
 ]
-&lt;/div&gt;</tw-passagedata><tw-passagedata pid="22" name="Grape-Q6" tags="" position="150,550" size="100,100">&lt;div class=&quot;quiz-question&quot;&gt;6. Ile wynosi 12 × 12 × 12?&lt;/div&gt;
+&lt;/div&gt;</tw-passagedata><tw-passagedata pid="21" name="Grape-Q6-Q7-Q8" tags="" position="150,550" size="100,100">&lt;div class=&quot;quiz-question&quot;&gt;6. Pora na małą matmę, żeby złapać oddech — to jedzenie winogron jest takie męczące! Ile to jest &lt;span style=&quot;white-space: nowrap;&quot;&gt;12 × 12 × 12&lt;/span&gt;?&lt;/div&gt;
 &lt;div class=&quot;quiz-options&quot;&gt;
 (link: &quot;A. 1718&quot;)[
 (replace: ?feedback)[&lt;div class=&quot;feedback-pill feedback-err&quot;&gt;Spróbuj jeszcze raz!&lt;/div&gt;]
 ]
 (link: &quot;B. 1728&quot;)[
-(set: $zjedzone to $zjedzone + 2)
+(replace: ?pasek)[&lt;div class=&quot;grape-progress-fill&quot; style=&quot;width: 83%;&quot;&gt;&lt;/div&gt;]
+(replace: ?feedback)[&lt;div class=&quot;feedback-pill feedback-ok&quot;&gt;¡Muy bien! Chwila oddechu od winogron — czas na kolejne pytanie:&lt;/div&gt;]
+(replace: ?quiz)[
+&lt;div class=&quot;quiz-question&quot;&gt;7. 28 grudnia Hiszpanie obchodzą Día de los Santos Inocentes (hiszpańskie Prima Aprilis / Dzień Świętych Młodzianków). Skąd wywodzi się to święto i co się wtedy robi?&lt;/div&gt;
+&lt;div class=&quot;quiz-options&quot;&gt;
+(link: &quot;A. Z biblijnej Rzezi Niewiniątek; to dzień żartów i kawałów&quot;)[
+(set: $zjedzone to $zjedzone + 1)
+(replace: ?licznik)[**$zjedzone** / 12]
+(replace: ?pasek)[&lt;div class=&quot;grape-progress-fill&quot; style=&quot;width: 92%;&quot;&gt;&lt;/div&gt;]
+(replace: ?owoc)[&lt;div class=&quot;flying-grape&quot;&gt;🍇&lt;/div&gt;]
+(replace: ?feedback)[&lt;div class=&quot;feedback-pill feedback-ok&quot;&gt;¡Exacto! Ostatnie winogrono i ostatnie pytanie:&lt;/div&gt;]
+(replace: ?quiz)[
+&lt;div class=&quot;quiz-question&quot;&gt;8. Dlaczego hiszpańska Pasterka nazywa się „Mszą Koguta” (La Misa del Gallo)?&lt;/div&gt;
+&lt;div class=&quot;quiz-options&quot;&gt;
+(link: &quot;A. Ponieważ w kościele rozdaje się figurki koguta&quot;)[
+(replace: ?feedback)[&lt;div class=&quot;feedback-pill feedback-err&quot;&gt;Spróbuj jeszcze raz!&lt;/div&gt;]
+]
+(link: &quot;B. Ponieważ według tradycji kogut jako pierwszy ogłosił narodzenie Jezusa&quot;)[
+(set: $zjedzone to $zjedzone + 1)
 (replace: ?licznik)[**$zjedzone** / 12]
 (replace: ?pasek)[&lt;div class=&quot;grape-progress-fill&quot; style=&quot;width: 100%;&quot;&gt;&lt;/div&gt;]
-(replace: ?owoc)[&lt;div class=&quot;flying-grape&quot;&gt;🍇 🍇&lt;/div&gt;]
+(replace: ?owoc)[&lt;div class=&quot;flying-grape&quot;&gt;🍇&lt;/div&gt;]
 (if: $czas &gt; 0)[
 (replace: ?obrazek)[&lt;img class=&quot;hero-photo chew-bounce&quot; src=&quot;girl with grapes_5_finish.webp&quot; alt=&quot;Finish&quot;&gt;]
 (replace: ?dymek)[¡FELIZ AÑO NUEVO! Wszystkie 12 winogron zjedzone!]
 (replace: ?feedback)[&lt;div class=&quot;feedback-pill feedback-ok&quot;&gt;¡Excelente! Udało Ci się!&lt;/div&gt;]
 (replace: ?quiz)[
-&lt;div class=&quot;finish-note&quot;&gt;Gratulacje! Ukończyłeś/aś wszystkie 6 pytań i zjadłeś/aś 12 winogron na czas!&lt;/div&gt;
+&lt;div class=&quot;finish-note&quot;&gt;Gratulacje! Ukończyłeś/aś wszystkie 8 pytań i zjadłeś/aś 12 winogron na czas!&lt;/div&gt;
 [[Przejdź dalej-&gt;winogrono-finish]]
 ]
 ]
@@ -2451,15 +2991,480 @@ Zegar przestał bić, zanim zjadłeś/aś wszystkie winogrona! Pamiętaj: jedno 
 (replace: ?dymek)[Wszystkie winogrona zjedzone, ale już po czasie!]
 (replace: ?feedback)[]
 (replace: ?quiz)[
-&lt;div class=&quot;finish-note&quot;&gt;Ukończyłeś/aś wszystkie 6 pytań, ale nie zdążyłeś/aś na czas.&lt;/div&gt;
+&lt;div class=&quot;finish-note&quot;&gt;Ukończyłeś/aś wszystkie 8 pytań, ale nie zdążyłeś/aś na czas.&lt;/div&gt;
 [[Przejdź dalej-&gt;winogrona-blad]]
 ]
+]
+]
+(link: &quot;C. Ponieważ tradycyjnie je się wtedy pieczonego koguta&quot;)[
+(replace: ?feedback)[&lt;div class=&quot;feedback-pill feedback-err&quot;&gt;Spróbuj jeszcze raz!&lt;/div&gt;]
+]
+&lt;/div&gt;
+]
+]
+(link: &quot;B. Z dnia urodzin króla; dzieci dostają wtedy słodycze&quot;)[
+(replace: ?feedback)[&lt;div class=&quot;feedback-pill feedback-err&quot;&gt;Spróbuj jeszcze raz!&lt;/div&gt;]
+]
+(link: &quot;C. Z dawnego święta wiosny; pali się wtedy ogniska&quot;)[
+(replace: ?feedback)[&lt;div class=&quot;feedback-pill feedback-err&quot;&gt;Spróbuj jeszcze raz!&lt;/div&gt;]
+]
+&lt;/div&gt;
 ]
 ]
 (link: &quot;C. 1738&quot;)[
 (replace: ?feedback)[&lt;div class=&quot;feedback-pill feedback-err&quot;&gt;Spróbuj jeszcze raz!&lt;/div&gt;]
 ]
-&lt;/div&gt;</tw-passagedata><tw-passagedata pid="23" name="winogrona-finish" tags="" position="1000,700" size="100,100"></tw-passagedata></tw-storydata>
+&lt;/div&gt;</tw-passagedata><tw-passagedata pid="22" name="Loteria" tags="" position="1000,1050" size="100,100">&lt;style&gt;
+  html, body {
+    margin: 0 !important;
+    padding: 0 !important;
+    height: 100vh !important;
+    max-height: 100vh !important;
+    overflow: hidden !important;
+  }
+  tw-story {
+    box-sizing: border-box !important;
+    height: 100vh !important;
+    max-height: 100vh !important;
+    overflow: hidden !important;
+    display: flex !important;
+    align-items: flex-start !important;      /* 關鍵：靠上對齊，不再垂直置中 */
+    justify-content: center !important;
+    padding: 12px 16px 8px 16px !important;  /* 頂部只留 12px */
+    background-image: linear-gradient(rgba(15, 20, 40, 0.55), rgba(15, 20, 40, 0.55)), url(&#39;final-bg.webp&#39;) !important;
+    background-size: cover !important;
+    background-position: center !important;
+    background-repeat: no-repeat !important;
+  }
+
+  tw-passage {
+    margin: 0 auto !important;
+    padding: 0 !important;
+    width: 100% !important;
+  }
+
+  .lotto-wrap {
+    max-width: 680px;
+    margin: 0 auto !important;
+    padding-top: 0 !important;
+    text-align: center;
+    color: #fff3dc;
+    line-height: 1.35;
+  }
+  .lotto-wrap br, #lottoModal br {
+    display: none !important;
+  }
+
+  /* 金色外框：自動貼合圖片實際大小 */
+  .lotto-stage {
+    position: relative;
+    display: inline-block;
+    width: auto;
+    height: auto;
+    max-width: 92vw;
+    margin: 8px auto 12px auto;
+    padding: 0;
+    line-height: 0;
+    border-radius: 18px;
+    background: transparent;
+    border: 3px solid #f3cb55;
+    overflow: hidden;
+    box-shadow: 0 10px 28px rgba(0, 0, 0, 0.55);
+  }
+  .lotto-frame {
+    display: block;
+    max-height: 46vh;
+    width: auto;
+    max-width: 100%;
+    height: auto;
+    margin: 0;
+    transition: transform 0.25s ease;
+  }
+  .lotto-stage.shaking {
+    animation: stageShake 0.16s linear infinite;
+  }
+  @keyframes stageShake {
+    0% { transform: translate(-1px, 0) rotate(-0.4deg); }
+    50% { transform: translate(1px, -1px) rotate(0.4deg); }
+    100% { transform: translate(-1px, 0) rotate(-0.4deg); }
+  }
+
+  /* 長按 2 秒進度條按鈕 */
+  .hold-btn {
+    position: relative;
+    display: inline-block;
+    width: 300px;
+    height: 54px;
+    border-radius: 30px;
+    border: 2px solid #f3cb55;
+    background: rgba(35, 38, 66, 0.95);
+    color: #fff3dc;
+    font-size: 1.02em;
+    font-weight: bold;
+    cursor: pointer;
+    overflow: hidden;
+    user-select: none;
+    -webkit-user-select: none;
+    touch-action: none;
+  }
+  .hold-fill {
+    position: absolute;
+    left: 0;
+    top: 0;
+    bottom: 0;
+    width: 0%;
+    background: linear-gradient(90deg, #e76f51, #f3cb55);
+    transition: width 0.05s linear;
+    z-index: 1;
+  }
+  .hold-label {
+    position: relative;
+    z-index: 2;
+    line-height: 50px;
+  }
+  /* 彈出結果框遮罩（平常隱藏，打開時置中） */
+  .lotto-modal-overlay {
+    position: fixed;
+    inset: 0;
+    background: rgba(10, 12, 25, 0.84);
+    display: none;
+    align-items: center;
+    justify-content: center;
+    z-index: 9999;
+    padding: 16px;
+  }
+  .lotto-modal-overlay.is-open {
+    display: flex;
+  }
+  .lotto-x {
+    position: absolute;
+    top: 10px;
+    right: 12px;
+    width: 30px;
+    height: 30px;
+    border-radius: 50%;
+    border: 1px solid rgba(255, 255, 255, 0.4);
+    background: rgba(255, 255, 255, 0.1);
+    color: #fff;
+    font-size: 18px;
+    cursor: pointer;
+  }
+  /* 縮小後的彈出結果框 */
+  .lotto-modal {
+    position: relative;
+    background: rgba(28, 31, 56, 0.97);
+    border: 3px solid #f3cb55;
+    border-radius: 18px;
+    padding: 18px 24px 16px 24px;  /* 原本 28px 34px，縮小內距 */
+    max-width: 560px;              /* 原本 680px，縮窄一點 */
+    width: 88%;
+    color: #fff3dc;
+    text-align: center;
+    box-shadow: 0 12px 36px rgba(0, 0, 0, 0.65);
+    box-sizing: border-box;
+  }
+  .lotto-modal h3 {
+    color: #f3cb55;
+    margin: 0 24px 6px 24px;
+    font-size: 1.35em;
+    line-height: 1.2;
+  }
+  .lotto-modal p {
+    font-size: 0.92em;
+    margin: 4px 0 !important;
+    line-height: 1.35 !important;
+  }
+  .lotto-picks {
+    text-align: left;
+    background: rgba(255, 255, 255, 0.08);
+    border-radius: 12px;
+    padding: 10px 18px 10px 34px;  /* 原本 16px 24px... */
+    margin: 10px 0;                /* 原本 16px 0 */
+    font-size: 0.92em;
+    box-sizing: border-box;
+    overflow-wrap: break-word;
+    word-break: break-word;
+  }
+  .lotto-picks li {
+    margin-bottom: 6px;            /* 原本 10px */
+    line-height: 1.35;
+  }
+  .lotto-picks li:last-child {
+    margin-bottom: 0;
+  }
+  .lotto-thanks {
+    margin: 8px 0 8px 0;           /* 原本 14px 0 12px 0 */
+    font-size: 0.9em;
+    color: #f3cb55;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    opacity: 0.95;
+  }
+  .lotto-retry-btn {
+    background: #f3cb55;
+    color: #181a30;
+    border: none;
+    border-radius: 26px;
+    padding: 6px 22px;
+    font-size: 0.92em;
+    font-weight: bold;
+    cursor: pointer;
+  }
+&lt;/style&gt;
+
+&lt;!-- ===== 主畫面 ===== --&gt;
+&lt;div class=&quot;lotto-wrap&quot;&gt;
+  **Lotería de Navidad — Finał!**
+
+  Przytrzymaj przycisk przez **2 sekundy**, aby wylosować swoje szczęśliwe tematy na tablicę Canva!
+
+  &lt;div class=&quot;lotto-stage&quot; id=&quot;lottoStage&quot;&gt;
+    &lt;img class=&quot;lotto-frame&quot; id=&quot;lottoImg&quot; src=&quot;lotto-1.webp&quot; alt=&quot;Lotería de Navidad&quot;&gt;
+  &lt;/div&gt;
+
+  &lt;button type=&quot;button&quot; class=&quot;hold-btn&quot; id=&quot;holdBtn&quot;&gt;
+    &lt;div class=&quot;hold-fill&quot; id=&quot;holdFill&quot;&gt;&lt;/div&gt;
+    &lt;span class=&quot;hold-label&quot; id=&quot;holdLabel&quot;&gt;Przytrzymaj 2 sek., aby wylosować&lt;/span&gt;
+  &lt;/button&gt;
+
+  &lt;div style=&quot;margin-top:16px; font-size:0.9em; opacity:0.85;&quot;&gt;
+    [[← Wróć do refleksji-&gt;Refleksja]]
+  &lt;/div&gt;
+&lt;/div&gt;
+
+&lt;!-- ===== 彈出結果視窗 ===== --&gt;
+&lt;div id=&quot;lottoModal&quot; class=&quot;lotto-modal-overlay&quot;&gt;
+  &lt;div class=&quot;lotto-modal&quot;&gt;
+    &lt;button type=&quot;button&quot; class=&quot;lotto-x&quot; id=&quot;lottoClose&quot;&gt;×&lt;/button&gt;
+    &lt;h3&gt;🎉 Gratulacje! Jesteś El Gordo w Polsce!&lt;/h3&gt;
+    &lt;p style=&quot;margin:6px 0; line-height:1.45;&quot;&gt;
+      ALE zamiast euro wygrywasz... &lt;strong&gt;3 szczęśliwe tematy&lt;/strong&gt;!&lt;br&gt;
+      Przedstaw je na tablicy Canva w dowolnej formie (tekst, zdjęcia, ilustracje):
+    &lt;/p&gt;
+    &lt;ol class=&quot;lotto-picks&quot; id=&quot;lottoPicks&quot;&gt;&lt;/ol&gt;
+
+    &lt;div class=&quot;lotto-thanks&quot;&gt;
+      &lt;svg width=&quot;18&quot; height=&quot;18&quot; viewBox=&quot;0 0 24 24&quot; fill=&quot;none&quot; stroke=&quot;currentColor&quot; stroke-width=&quot;1.8&quot; stroke-linecap=&quot;round&quot; stroke-linejoin=&quot;round&quot;&gt;
+        &lt;polygon points=&quot;12 2 5 11 9 11 4 18 20 18 15 11 19 11 12 2&quot;&gt;&lt;/polygon&gt;
+        &lt;line x1=&quot;12&quot; y1=&quot;18&quot; x2=&quot;12&quot; y2=&quot;22&quot;&gt;&lt;/line&gt;
+      &lt;/svg&gt;
+      &lt;span&gt;Dziękujemy za udział!&lt;/span&gt;
+    &lt;/div&gt;
+
+    &lt;button type=&quot;button&quot; class=&quot;lotto-retry-btn&quot; id=&quot;lottoAgain&quot;&gt;Zamknij&lt;/button&gt;
+  &lt;/div&gt;
+&lt;/div&gt;
+
+&lt;!-- ===== 抽獎 ===== --&gt;
+&lt;script&gt;
+  (function() {
+    var topics = [
+      &#39;Tió de Nadal / Caga Tió (kataloński pieniek)&#39;,
+      &#39;Lotería de Navidad (świąteczna loteria)&#39;,
+      &#39;El Gordo (główna wygrana w loterii)&#39;,
+      &#39;La Nochebuena (Wigilia w Hiszpanii)&#39;,
+      &#39;La Misa del Gallo (Msza Koguta / Pasterka)&#39;,
+      &#39;Świąteczny stół (przystawki, zupy i dania główne)&#39;,
+      &#39;Cava (hiszpańskie wino musujące i toast)&#39;,
+      &#39;Złoty pierścionek w kieliszku z cavą&#39;,
+      &#39;12 winogron w Sylwestra (Puerta del Sol)&#39;,
+      &#39;Día de los Santos Inocentes (hiszpańskie Prima Aprilis)&#39;,
+      &#39;Listy do Trzech Króli&#39;,
+      &#39;Kawalkady Trzech Króli (5 stycznia)&#39;,
+      &#39;Buty i jedzenie dla wielbłądów&#39;,
+      &#39;Roscón de Reyes (ciasto Trzech Króli)&#39;
+    ];
+    var frames = [&#39;lotto-1.webp&#39;, &#39;lotto-2.webp&#39;, &#39;lotto-3.webp&#39;, &#39;lotto-4.webp&#39;];
+    frames.forEach(function(src) { var img = new Image(); img.src = src; });
+
+    var stage = document.getElementById(&#39;lottoStage&#39;);
+    var imgEl = document.getElementById(&#39;lottoImg&#39;);
+    var btn = document.getElementById(&#39;holdBtn&#39;);
+    var fill = document.getElementById(&#39;holdFill&#39;);
+    var label = document.getElementById(&#39;holdLabel&#39;);
+    var modal = document.getElementById(&#39;lottoModal&#39;);
+    var picksEl = document.getElementById(&#39;lottoPicks&#39;);
+    var closeBtn = document.getElementById(&#39;lottoClose&#39;);
+    var againBtn = document.getElementById(&#39;lottoAgain&#39;);
+
+    var timer = null;
+    var seqTimers = [];
+    var progress = 0;
+    var duration = 2000;
+    var step = 50;
+    var done = false;
+
+    function clearSeq() {
+      seqTimers.forEach(clearTimeout);
+      seqTimers = [];
+    }
+
+    function pickThree() {
+      var copy = topics.slice();
+      var chosen = [];
+      for (var i = 0; i &lt; 3; i++) {
+        var idx = Math.floor(Math.random() * copy.length);
+        chosen.push(copy.splice(idx, 1)[0]);
+      }
+      return chosen;
+    }
+
+    function openResult() {
+      var res = pickThree();
+      picksEl.innerHTML = res.map(function(t) { return &#39;&lt;li&gt;&#39; + t + &#39;&lt;/li&gt;&#39;; }).join(&#39;&#39;);
+      modal.classList.add(&#39;is-open&#39;);
+    }
+
+    function startHold(e) {
+      if (e) e.preventDefault();
+      if (done) return;
+      imgEl.src = frames[1];
+      stage.classList.add(&#39;shaking&#39;);
+      label.textContent = &#39;Losowanie... trzymaj!&#39;;
+      timer = setInterval(function() {
+        progress += step;
+        var pct = Math.min(100, (progress / duration) * 100);
+        fill.style.width = pct + &#39;%&#39;;
+        if (progress &gt;= duration) {
+          clearInterval(timer);
+          timer = null;
+          done = true;
+          stage.classList.remove(&#39;shaking&#39;);
+          label.textContent = &#39;Wylosowano! ✨&#39;;
+          imgEl.src = frames[2];
+          seqTimers.push(setTimeout(function() {
+            imgEl.src = frames[3];
+            seqTimers.push(setTimeout(openResult, 1200));
+          }, 1100));
+        }
+      }, step);
+    }
+
+    function stopHold() {
+      if (done) return;
+      if (timer) { clearInterval(timer); timer = null; }
+      stage.classList.remove(&#39;shaking&#39;);
+      imgEl.src = frames[0];
+      progress = 0;
+      fill.style.width = &#39;0%&#39;;
+      label.textContent = &#39;Przytrzymaj 2 sek., aby wylosować&#39;;
+    }
+
+    function closeModal() {
+      clearSeq();
+      modal.classList.remove(&#39;is-open&#39;);
+      label.textContent = &#39;Pokaż moje tematy&#39;;
+    }
+
+    if (btn) {
+      btn.addEventListener(&#39;click&#39;, function() {
+        if (done) modal.classList.add(&#39;is-open&#39;);
+      });
+      btn.addEventListener(&#39;mousedown&#39;, startHold);
+      btn.addEventListener(&#39;touchstart&#39;, startHold, { passive: false });
+      window.addEventListener(&#39;mouseup&#39;, stopHold);
+      window.addEventListener(&#39;touchend&#39;, stopHold);
+    }
+    if (closeBtn) closeBtn.addEventListener(&#39;click&#39;, closeModal);
+    if (againBtn) againBtn.addEventListener(&#39;click&#39;, closeModal);
+    if (modal) modal.addEventListener(&#39;click&#39;, function(e) { if (e.target === modal) closeModal(); });
+  })();
+&lt;/script&gt;</tw-passagedata><tw-passagedata pid="23" name="Refleksja" tags="" position="800,1000" size="100,100">&lt;style&gt;
+  /* 放大 Twine 預設寬度限制 */
+  tw-passage {
+    max-width: 960px !important;
+    width: 92% !important;
+  }
+  .ref-wrap {
+    max-width: 900px;
+    width: 100%;
+    margin: 0 auto;
+    color: #fff3dc;
+  }
+  .ref-wrap br, .learning-check br {
+    display: none !important;
+  }
+  .learning-check {
+    padding: 18px 24px !important;
+    margin: 14px 0 !important;
+    line-height: 1.45 !important;
+    background: rgba(35, 38, 66, 0.9) !important;
+    border-radius: 14px;
+    max-height: 62vh;
+    overflow-y: auto;
+  }
+  .topic-list {
+    list-style: none;
+    padding: 0;
+    margin: 10px 0 0 0;
+  }
+  .topic-item {
+    margin-bottom: 10px;
+  }
+  /* 強制文字與 i 在同一行，絕不換行 */
+  .topic-row {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    flex-wrap: nowrap;
+  }
+  .topic-text {
+    white-space: nowrap;
+  }
+  /* 透明白色圓形小 i 按鈕 */
+  .info-dot {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 21px;
+    height: 21px;
+    border-radius: 50%;
+    border: 1.5px solid rgba(255, 255, 255, 0.75);
+    background: rgba(255, 255, 255, 0.14);
+    color: #ffffff;
+    font-size: 12px;
+    font-weight: bold;
+    font-style: italic;
+    font-family: Georgia, serif;
+    cursor: pointer;
+    flex-shrink: 0;
+    transition: background 0.2s, transform 0.2s;
+  }
+  .info-dot:hover {
+    background: rgba(255, 255, 255, 0.35);
+    transform: scale(1.1);
+  }
+  .info-note {
+    display: none;
+    margin: 5px 0 4px 16px;
+    padding: 7px 14px;
+    font-size: 0.9em;
+    background: rgba(255, 255, 255, 0.11);
+    border-left: 3px solid #f3cb55;
+    border-radius: 6px;
+    color: #fff3dc;
+  }
+  .info-note.show {
+    display: block;
+  }
+&lt;/style&gt;&lt;div class=&quot;ref-wrap&quot;&gt;**¡Fin de la aventura! — Refleksja**
+
+Kliknij małe kółko **i**, jeśli chcesz sobie przypomnieć znaczenie hasła:&lt;aside class=&quot;learning-check&quot;&gt;&lt;strong&gt;Co dziś poznaliśmy? (14 tematów)&lt;/strong&gt;&lt;ul class=&quot;topic-list&quot;&gt;&lt;li class=&quot;topic-item&quot;&gt;&lt;div class=&quot;topic-row&quot;&gt;&lt;span class=&quot;topic-text&quot;&gt;• &lt;strong&gt;Tió de Nadal / Caga Tió&lt;/strong&gt; (kataloński pieniek)&lt;/span&gt;&lt;button type=&quot;button&quot; class=&quot;info-dot&quot; data-target=&quot;i1&quot;&gt;i&lt;/button&gt;&lt;/div&gt;&lt;div class=&quot;info-note&quot; id=&quot;i1&quot;&gt;Kataloński pieniek przykryty kocem; dzieci „dokarmiają” go, a w święta uderzają patykami, aby „dał” słodycze.&lt;/div&gt;&lt;/li&gt;&lt;li class=&quot;topic-item&quot;&gt;&lt;div class=&quot;topic-row&quot;&gt;&lt;span class=&quot;topic-text&quot;&gt;• &lt;strong&gt;Lotería de Navidad&lt;/strong&gt; (świąteczna loteria)&lt;/span&gt;&lt;button type=&quot;button&quot; class=&quot;info-dot&quot; data-target=&quot;i2&quot;&gt;i&lt;/button&gt;&lt;/div&gt;&lt;div class=&quot;info-note&quot; id=&quot;i2&quot;&gt;Odbywa się 22 grudnia; pojedynczy los (décimo) kosztuje 20 euro, a wyniki wyśpiewują uczniowie ze szkoły San Ildefonso.&lt;/div&gt;&lt;/li&gt;&lt;li class=&quot;topic-item&quot;&gt;&lt;div class=&quot;topic-row&quot;&gt;&lt;span class=&quot;topic-text&quot;&gt;• &lt;strong&gt;El Gordo&lt;/strong&gt; (główna wygrana w loterii)&lt;/span&gt;&lt;button type=&quot;button&quot; class=&quot;info-dot&quot; data-target=&quot;i3&quot;&gt;i&lt;/button&gt;&lt;/div&gt;&lt;div class=&quot;info-note&quot; id=&quot;i3&quot;&gt;Dosłownie „grubas” — najsłynniejsza główna nagroda w hiszpańskiej loterii bożonarodzeniowej.&lt;/div&gt;&lt;/li&gt;&lt;li class=&quot;topic-item&quot;&gt;&lt;div class=&quot;topic-row&quot;&gt;&lt;span class=&quot;topic-text&quot;&gt;• &lt;strong&gt;La Nochebuena&lt;/strong&gt; (Wigilia w Hiszpanii)&lt;/span&gt;&lt;button type=&quot;button&quot; class=&quot;info-dot&quot; data-target=&quot;i4&quot;&gt;i&lt;/button&gt;&lt;/div&gt;&lt;div class=&quot;info-note&quot; id=&quot;i4&quot;&gt;Rodzinna kolacja zaczyna się późno (często ok. 21:00–22:00) i nie ma zwyczaju dzielenia się opłatkiem.&lt;/div&gt;&lt;/li&gt;&lt;li class=&quot;topic-item&quot;&gt;&lt;div class=&quot;topic-row&quot;&gt;&lt;span class=&quot;topic-text&quot;&gt;• &lt;strong&gt;La Misa del Gallo&lt;/strong&gt; (Msza Koguta / Pasterka)&lt;/span&gt;&lt;button type=&quot;button&quot; class=&quot;info-dot&quot; data-target=&quot;i5&quot;&gt;i&lt;/button&gt;&lt;/div&gt;&lt;div class=&quot;info-note&quot; id=&quot;i5&quot;&gt;Hiszpańska Pasterka; według tradycji to kogut jako pierwszy ogłosił światu narodzenie Jezusa.&lt;/div&gt;&lt;/li&gt;&lt;li class=&quot;topic-item&quot;&gt;&lt;div class=&quot;topic-row&quot;&gt;&lt;span class=&quot;topic-text&quot;&gt;• &lt;strong&gt;Świąteczny stół&lt;/strong&gt; (przystawki, zupy i dania główne)&lt;/span&gt;&lt;button type=&quot;button&quot; class=&quot;info-dot&quot; data-target=&quot;i6&quot;&gt;i&lt;/button&gt;&lt;/div&gt;&lt;div class=&quot;info-note&quot; id=&quot;i6&quot;&gt;Na stole pojawiają się m.in. szynka iberyjska, owoce morza, zupa escudella oraz pieczona jagnięcina, prosiak lub ryby.&lt;/div&gt;&lt;/li&gt;&lt;li class=&quot;topic-item&quot;&gt;&lt;div class=&quot;topic-row&quot;&gt;&lt;span class=&quot;topic-text&quot;&gt;• &lt;strong&gt;Cava&lt;/strong&gt; (hiszpańskie wino musujące i toast)&lt;/span&gt;&lt;button type=&quot;button&quot; class=&quot;info-dot&quot; data-target=&quot;i7&quot;&gt;i&lt;/button&gt;&lt;/div&gt;&lt;div class=&quot;info-note&quot; id=&quot;i7&quot;&gt;Wesoły toast: „¡Arriba, abajo, al centro y adentro!” (W górę, w dół, do środka i do wnętrza!).&lt;/div&gt;&lt;/li&gt;&lt;li class=&quot;topic-item&quot;&gt;&lt;div class=&quot;topic-row&quot;&gt;&lt;span class=&quot;topic-text&quot;&gt;• &lt;strong&gt;Złoty pierścionek w kieliszku z cavą&lt;/strong&gt;&lt;/span&gt;&lt;button type=&quot;button&quot; class=&quot;info-dot&quot; data-target=&quot;i8&quot;&gt;i&lt;/button&gt;&lt;/div&gt;&lt;div class=&quot;info-note&quot; id=&quot;i8&quot;&gt;Sylwestrowy zwyczaj — wrzucenie złotego pierścionka do cavy ma przyciągnąć bogactwo i szczęście w nowym roku.&lt;/div&gt;&lt;/li&gt;&lt;li class=&quot;topic-item&quot;&gt;&lt;div class=&quot;topic-row&quot;&gt;&lt;span class=&quot;topic-text&quot;&gt;• &lt;strong&gt;12 winogron w Sylwestra&lt;/strong&gt; (Puerta del Sol)&lt;/span&gt;&lt;button type=&quot;button&quot; class=&quot;info-dot&quot; data-target=&quot;i9&quot;&gt;i&lt;/button&gt;&lt;/div&gt;&lt;div class=&quot;info-note&quot; id=&quot;i9&quot;&gt;Zjedzenie 12 winogron przy 12 uderzeniach zegara o północy symbolizuje szczęście w każdym miesiącu roku.&lt;/div&gt;&lt;/li&gt;&lt;li class=&quot;topic-item&quot;&gt;&lt;div class=&quot;topic-row&quot;&gt;&lt;span class=&quot;topic-text&quot;&gt;• &lt;strong&gt;Día de los Santos Inocentes&lt;/strong&gt; (hiszpańskie Prima Aprilis)&lt;/span&gt;&lt;button type=&quot;button&quot; class=&quot;info-dot&quot; data-target=&quot;i10&quot;&gt;i&lt;/button&gt;&lt;/div&gt;&lt;div class=&quot;info-note&quot; id=&quot;i10&quot;&gt;28 grudnia — dzień żartów i kawałów, wywodzący się z biblijnej Rzezi Niewiniątek króla Heroda.&lt;/div&gt;&lt;/li&gt;&lt;li class=&quot;topic-item&quot;&gt;&lt;div class=&quot;topic-row&quot;&gt;&lt;span class=&quot;topic-text&quot;&gt;• &lt;strong&gt;Listy do Trzech Króli&lt;/strong&gt;&lt;/span&gt;&lt;button type=&quot;button&quot; class=&quot;info-dot&quot; data-target=&quot;i11&quot;&gt;i&lt;/button&gt;&lt;/div&gt;&lt;div class=&quot;info-note&quot; id=&quot;i11&quot;&gt;Hiszpańskie dzieci piszą listy z życzeniami do Trzech Króli i wrzucają je do specjalnych skrzynek pocztowych.&lt;/div&gt;&lt;/li&gt;&lt;li class=&quot;topic-item&quot;&gt;&lt;div class=&quot;topic-row&quot;&gt;&lt;span class=&quot;topic-text&quot;&gt;• &lt;strong&gt;Kawalkady Trzech Króli&lt;/strong&gt; (5 stycznia)&lt;/span&gt;&lt;button type=&quot;button&quot; class=&quot;info-dot&quot; data-target=&quot;i12&quot;&gt;i&lt;/button&gt;&lt;/div&gt;&lt;div class=&quot;info-note&quot; id=&quot;i12&quot;&gt;Po południu 5 stycznia ulicami miast przechodzą barwne parady i pochody Trzech Króli.&lt;/div&gt;&lt;/li&gt;&lt;li class=&quot;topic-item&quot;&gt;&lt;div class=&quot;topic-row&quot;&gt;&lt;span class=&quot;topic-text&quot;&gt;• &lt;strong&gt;Buty i jedzenie dla wielbłądów&lt;/strong&gt;&lt;/span&gt;&lt;button type=&quot;button&quot; class=&quot;info-dot&quot; data-target=&quot;i13&quot;&gt;i&lt;/button&gt;&lt;/div&gt;&lt;div class=&quot;info-note&quot; id=&quot;i13&quot;&gt;Wieczorem 5 stycznia dzieci czyszczą buty i stawiają je przy drzwiach, czasem zostawiając wodę lub jedzenie dla wielbłądów.&lt;/div&gt;&lt;/li&gt;&lt;li class=&quot;topic-item&quot;&gt;&lt;div class=&quot;topic-row&quot;&gt;&lt;span class=&quot;topic-text&quot;&gt;• &lt;strong&gt;Roscón de Reyes&lt;/strong&gt; (ciasto Trzech Króli)&lt;/span&gt;&lt;button type=&quot;button&quot; class=&quot;info-dot&quot; data-target=&quot;i14&quot;&gt;i&lt;/button&gt;&lt;/div&gt;&lt;div class=&quot;info-note&quot; id=&quot;i14&quot;&gt;Ciasto z 6 stycznia z ukrytą figurką (król dnia!) i fasolką (kto ją znajdzie, płaci za ciasto w przyszłym roku).&lt;/div&gt;&lt;/li&gt;&lt;/ul&gt;&lt;/aside&gt;A teraz ostatnia niespodzianka — czas na **Lotería de Navidad**!
+
+[[Przejdź do losowania El Gordo -&gt;Loteria]]&lt;/div&gt;&lt;script&gt;
+  (function() {
+    var dots = document.querySelectorAll(&#39;.info-dot&#39;);
+    dots.forEach(function(dot) {
+      dot.addEventListener(&#39;click&#39;, function() {
+        var id = this.getAttribute(&#39;data-target&#39;);
+        var note = document.getElementById(id);
+        if (note) note.classList.toggle(&#39;show&#39;);
+      });
+    });
+  })();
+&lt;/script&gt;</tw-passagedata><tw-passagedata pid="24" name="winogrona-finish" tags="" position="1000,700" size="100,100"></tw-passagedata></tw-storydata>
 <script title="Twine engine code" data-main="harlowe">(function(){"use strict";
 var require,define;!function(){var e={},r={};require=function(i){var n=e[i];return n&&(r[i]=n[1].apply(void 0,n[0].map(require)),e[i]=void 0),r[i]},(define=function(r,i,n){if("function"==typeof r)return r();e[r]=[i,n]}).amd=!0}();/*!
  * https://github.com/paulmillr/es6-shim
