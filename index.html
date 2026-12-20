@@ -36,9 +36,8 @@ tw-story {
   position: relative !important;
   min-height: 100vh !important;
   background-color: var(--navy) !important;
-  /* 若想換成自己的雪景圖，把下方 url(...) 取消註解即可 */
+  
   background-image:
-    /* url('你的聖誕雪景圖片網址'), */
     radial-gradient(ellipse 115% 24% at 18% 100%, rgba(255, 248, 235, 0.92) 0%, rgba(255, 248, 235, 0.92) 48%, transparent 49.5%),
     radial-gradient(ellipse 130% 30% at 82% 100%, rgba(226, 236, 255, 0.82) 0%, rgba(226, 236, 255, 0.82) 48%, transparent 49.5%),
     radial-gradient(circle, rgba(243, 203, 85, 0.45) 1.5px, transparent 2px),
@@ -57,7 +56,7 @@ tw-story {
   overflow-x: hidden !important;
 }
 
-/* 飄雪動畫（前景大雪 + 背景細雪，不擋住點擊） */
+/* 飄雪動畫 */
 tw-story::before,
 tw-story::after {
   content: "";
@@ -162,7 +161,7 @@ tw-link:active {
 }
 
 /* =========================================================
-   4. 全關卡統一的 Etap 膠囊標題（強制單行不換行）與 Etap 2 過場
+   4. 全關卡統一的 Etap 膠囊標題與 Etap 2 過場
    ========================================================= */
 .etap-badge {
   display: block !important;
@@ -763,7 +762,7 @@ document.addEventListener('mousemove', function (e) {
   }, 50);
 &lt;/script&gt;
 }</tw-passagedata><tw-passagedata pid="2" name="Etap1-Nochebuena" tags="" position="725,225" size="100,100">&lt;style&gt;
-  /* 1. 鎖定全螢幕並讓整體介面靠上對齊 + 加入 village1.webp 背景 */
+  
   html, body {
     margin: 0 !important;
     padding: 0 !important;
@@ -800,12 +799,12 @@ document.addEventListener('mousemove', function (e) {
     transition: none !important;
   }
 
-  /* 徹底隱藏 Harlowe 自動產生的換行空白 */
+ 
   .clean-stage br {
     display: none !important;
   }
 
-  /* 2. 第一幕：旁白文字舞台（移除 opacity: 0 避免進場閃爍） */
+ 
   .intro-stage {
     display: flex;
     flex-direction: column;
@@ -847,7 +846,7 @@ document.addEventListener('mousemove', function (e) {
     background: #d94f91 !important;
   }
 
-  /* 3. 第二幕：問題與 A/B 選項 */
+  
   .quiz-stage {
     display: flex;
     flex-direction: column;
@@ -943,12 +942,12 @@ document.addEventListener('mousemove', function (e) {
     transform: none !important;
   }
 
-  /* 清除 Harlowe 自動產生的換行空白 */
+ 
   .dobrze-clean br {
     display: none !important;
   }
 
-  /* 預先載入全部 4 張連續動作圖，切換時不掉幀 */
+  
   .dobrze-preload {
     position: fixed;
     width: 1px;
@@ -1043,7 +1042,7 @@ document.addEventListener('mousemove', function (e) {
     transform: none !important;
   }
 
-  /* 2. 第二幕：4 張連續動作平滑串接（無晃動、無閃白光） */
+  /* 2. 第二幕：4 張連續動作 */
   .tio-seq-stage {
     position: fixed;
     inset: 0;
@@ -1671,7 +1670,7 @@ Po południu 5 stycznia ulicami miast przechodzą barwne kawalkady, a dzieci wrz
     margin: 5px auto !important;
     line-height: 1.2 !important;
   }
-  /* 1. 讓整頁從上方適中位置開始，不再切到標題 */
+  /* 讓整頁從上方適中位置開始，不再切到標題 */
   tw-story {
     padding-top: 18px !important;
     padding-bottom: 12px !important;
@@ -1679,12 +1678,12 @@ Po południu 5 stycznia ulicami miast przechodzą barwne kawalkady, a dzieci wrz
     align-items: flex-start !important;
   }
 
-  /* 2. 徹底隱藏 Harlowe 自動產生的多餘換行（消除蛋糕圖與問題之間的空白） */
+  
   tw-passage br {
     display: none !important;
   }
 
-  /* 3. 把段落、蛋糕圖的上下間距壓緊 */
+ 
   tw-passage p {
     margin: 6px 0 !important;
     line-height: 1.35 !important;
@@ -1696,7 +1695,7 @@ Po południu 5 stycznia ulicami miast przechodzą barwne kawalkady, a dzieci wrz
     width: auto !important;
   }
 
-  /* 4. 讓下面兩個按鈕緊湊排列，不要折成太多行 */
+  /* 讓下面兩個按鈕緊湊排列，不要折成太多行 */
   tw-link {
     display: inline-block !important;
     margin: 6px 0 !important;
